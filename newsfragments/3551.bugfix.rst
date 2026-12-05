@@ -1,0 +1,1 @@
+Importing Trio on Windows no longer imports the entire :mod:`asyncio` package, which used to add about 60 ms to ``import trio``.

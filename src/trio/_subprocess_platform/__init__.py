@@ -96,15 +96,23 @@ try:
     elif os.name == "nt":
         import msvcrt
 
-        # This isn't exported or documented, but it's also not
-        # underscore-prefixed, and seems kosher to use. The asyncio docs
-        # for 3.5 included an example that imported socketpair from
-        # windows_utils (before socket.socketpair existed on Windows), and
-        # when asyncio.windows_utils.socketpair was removed in 3.7, the
-        # removal was mentioned in the release notes.
-        from asyncio.windows_utils import pipe as windows_pipe
-
         from .._windows_pipes import PipeReceiveStream, PipeSendStream
+
+        def windows_pipe(*, overlapped: tuple[bool, bool]) -> tuple[int, int]:
+            # asyncio.windows_utils.pipe isn't exported or documented, but it's
+            # also not underscore-prefixed, and seems kosher to use. The asyncio
+            # docs for 3.5 included an example that imported socketpair from
+            # windows_utils (before socket.socketpair existed on Windows), and
+            # when asyncio.windows_utils.socketpair was removed in 3.7, the
+            # removal was mentioned in the release notes.
+            #
+            # It's imported here instead of at module level because importing any
+            # asyncio submodule runs asyncio/__init__.py, which imports every
+            # asyncio submodule: on Windows that made `import trio` pull in all
+            # of asyncio and cost ~60ms. See gh-3551.
+            from asyncio.windows_utils import pipe
+
+            return pipe(overlapped=overlapped)
 
         def create_pipe_to_child_stdin() -> tuple[PipeSendStream, int]:
             # for stdin, we want the write end (our end) to use overlapped I/O

@@ -83,6 +83,28 @@ def test_core_is_properly_reexported() -> None:
         assert found == 1
 
 
+@pytest.mark.skipif(
+    sys.platform != "win32",
+    reason="only Windows had a reason to import asyncio during 'import trio'",
+)
+def test_import_does_not_pull_in_asyncio() -> None:
+    # On Windows, _subprocess_platform used to import asyncio.windows_utils at
+    # module level. Importing any asyncio submodule executes
+    # asyncio/__init__.py, which imports all the other asyncio submodules -- so
+    # `import trio` pulled in the whole of asyncio and got ~60ms slower, just
+    # for one helper. Keep the lazy import lazy (gh-3551). Done in a subprocess
+    # because pytest has already imported asyncio in this process.
+    import subprocess
+
+    code = (
+        "import sys, trio; "
+        "assert 'asyncio' not in sys.modules, sorted("
+        "name for name in sys.modules "
+        "if name == 'asyncio' or name.startswith('asyncio.'))"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)
+
+
 def class_is_final(cls: type) -> bool:
     """Check if a class cannot be subclassed."""
     try:
